@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,134 +19,142 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.ud.riddle.data.service.GeminiService
-import com.ud.riddle.dominio.models.Game
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.ud.riddle.dominio.models.Player
 import com.ud.riddle.dominio.models.enums.GameStateEnum
+import com.ud.riddle.dominio.models.states.GameUiState
 import com.ud.riddle.presentacion.viewmodels.GameViewModel
 import kotlinx.coroutines.launch
-
 
 @Composable
 fun GameScreenOnline(viewModel: GameViewModel) {
 
     val game by viewModel.gameState.collectAsState()
-
+    val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var name by remember { mutableStateOf("") }
-
-    var gameState by remember { mutableStateOf(GameStateEnum.CREATING_PLAYERS) }
-    val players = remember { mutableStateListOf<Player>() }
-
-    var secret by remember { mutableStateOf("cactus") }
-    var impostorPosition: Int? = 0
-    var positionClue by remember { mutableStateOf(0) }
-    var currentPlayer: Player?
     val scope = rememberCoroutineScope()
-    val geminiService = remember { GeminiService() }
-    var isLoading by remember { mutableStateOf(false) }
 
-    // gameConfig se llena cuando GameConfigScreen llama a onCreateGame
-    var gameConfig by remember { mutableStateOf<Game?>(null) }
+    var localState by remember { mutableStateOf(GameStateEnum.CREATING_PLAYERS) }
+    val players = remember { mutableStateListOf<Player>() }
+    var secret by remember { mutableStateOf("") }
+    var impostorPosition by remember { mutableIntStateOf(0) }
+    var positionClue by remember { mutableStateOf(0) }
 
-    when (gameState) {
-        // ── 1. Agregar jugadores ──────────────────────────────────────────
+    game?.word?.let { word ->
+        if (word.isNotBlank() && secret.isBlank()) secret = word
+    }
+
+    when (localState) {
+
         GameStateEnum.CREATING_PLAYERS -> {
-            MatchScreen(viewModel)
+            MatchScreen(
+                viewModel = viewModel,
+                onGameCreated = {
+                    // Avanzar a configuración sin llamar al ViewModel todavía
+                    localState = GameStateEnum.GAME_CONFIG
+                }
+            )
         }
 
-        // ── 2. Configurar partida ─────────────────────────────────────────
         GameStateEnum.GAME_CONFIG -> {
             GameConfigScreen(
                 onCreateGame = { config ->
-                    gameConfig = config
-                    isLoading = true
-                    scope.launch {
-                        try {
-                            val categoria = config.category.label
-                            val wordFromApi = geminiService.generateSecretWord(categoria)
+                    // Asignar jugadores y sortear impostor
+                    val playerNames = listOfNotNull(
+                        game?.player1?.takeIf { it.isNotBlank() },
+                        game?.player2?.takeIf { it.isNotBlank() }
+                    )
+                    players.clear()
+                    playerNames.forEach { players.add(Player(name = it)) }
 
-                            if (wordFromApi == "cactus") {
-                                Toast.makeText(
-                                    context,
-                                    "La API devolvió el valor por defecto",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-
-                            secret = wordFromApi
-
-                            players.shuffle()
-                            val randomPos = players.indices.random()
-                            players.forEachIndexed { index, player ->
-                                player.isImpostor = (index == randomPos)
-                            }
-                            impostorPosition = randomPos
-                            gameState = GameStateEnum.SHOWING_CLUE
-
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                            secret = "error_red"
-                        } finally {
-                            isLoading = false
-                        }
+                    if (players.isEmpty()) {
+                        // Si aún no hay jugadores en Firebase, agregar al menos el creador
+                        players.add(Player(name = "Jugador 1"))
                     }
+
+                    val randomPos = players.indices.random()
+                    players.forEachIndexed { index, player ->
+                        player.isImpostor = (index == randomPos)
+                    }
+                    impostorPosition = randomPos
+
+                    viewModel.startNewGame(
+                        category = config.category.label.lowercase(),
+                        language = config.language.apiCode
+                    )
+
+                    localState = GameStateEnum.SHOWING_CLUE
                 }
             )
         }
 
         // ── 3. Mostrar pistas ─────────────────────────────────────────────
         GameStateEnum.SHOWING_CLUE -> {
-            currentPlayer = players[positionClue]
+            val currentPlayer = players.getOrNull(positionClue)
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (uiState is GameUiState.Loading || secret.isBlank()) {
+                    CircularProgressIndicator()
+                    Text("Obteniendo palabra secreta…")
+                } else {
+                    Text("Pasa el teléfono a ${currentPlayer?.name}")
+
+                    Button(onClick = {
+                        if (currentPlayer?.isImpostor == true) {
+                            Toast.makeText(context, "No tienes pista", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Pista: $secret", Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text("Ver pista") }
+
+                    Button(onClick = {
+                        positionClue++
+                        if (positionClue == players.size) {
+                            positionClue = 0
+                            localState = GameStateEnum.IN_TURNS
+                        }
+                    }) { Text("Siguiente") }
+                }
+            }
+        }
+
+        // ── 4. Turnos ─────────────────────────────────────────────────────
+        GameStateEnum.IN_TURNS -> {
+            val currentPlayer = players.getOrNull(positionClue)
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("Pasa el teléfono a ${currentPlayer?.name}")
 
                 Button(onClick = {
-                    if (currentPlayer?.isImpostor == true) {
-                        Toast.makeText(context, "No tienes pista", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, "Pista: $secret", Toast.LENGTH_LONG).show()
-                    }
-                }) { Text("Ver pista") }
-
-                Button(onClick = {
-                    currentPlayer = players[positionClue]
                     positionClue++
                     if (positionClue == players.size) {
                         positionClue = 0
-                        gameState = GameStateEnum.IN_TURNS
+                        localState = GameStateEnum.END
                     }
                 }) { Text("Siguiente") }
             }
         }
 
-        // ── 4. Turnos ─────────────────────────────────────────────────────
-        GameStateEnum.IN_TURNS -> {
-            currentPlayer = players[positionClue]
-
-            Text("Pasa el teléfono a ${currentPlayer.name}")
-
-            Button(onClick = {
-                currentPlayer = players[positionClue]
-                positionClue++
-                if (positionClue == players.size) {
-                    gameState = GameStateEnum.END
-                }
-            }) { Text("Siguiente") }
-        }
-
-        // ── 5. Fin ────────────────────────────────────────────────────────
         GameStateEnum.END -> {
-            Button(onClick = {
-                val nameImpostor = impostorPosition?.let { players[it] }?.name
-                Toast.makeText(context, "Impostor: $nameImpostor", Toast.LENGTH_LONG).show()
-            }) { Text("Mostrar impostor") }
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(onClick = {
+                    val nameImpostor = players.getOrNull(impostorPosition)?.name
+                    Toast.makeText(context, "Impostor: $nameImpostor", Toast.LENGTH_LONG).show()
+                }) { Text("Mostrar impostor") }
+            }
         }
     }
 }

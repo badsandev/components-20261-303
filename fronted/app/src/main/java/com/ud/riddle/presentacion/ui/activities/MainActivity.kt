@@ -13,7 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.ud.connect4ude.utils.UserPreferences
+import com.ud.riddle.dominio.utils.UserPreferences
 import com.ud.riddle.dominio.models.states.AuthUiState
 import com.ud.riddle.presentacion.ui.screens.LoginScreen
 import com.ud.riddle.presentacion.ui.screens.RootScreen
@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 class MainActivity : ComponentActivity() {
 
     private val authViewModel: AuthViewModel by viewModels()
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
@@ -37,11 +36,11 @@ class MainActivity : ComponentActivity() {
                 val currentUser = userPrefs.getUser()
 
                 Scaffold(
-                    modifier = Modifier.Companion.fillMaxSize()
+                    modifier = Modifier.fillMaxSize()
                 ) { innerPadding ->
 
                     Box(
-                        modifier = Modifier.Companion.padding(innerPadding)
+                        modifier = Modifier.padding(innerPadding)
                     ) {
                         if (currentUser != null) {
                             RootScreen()
@@ -55,8 +54,8 @@ class MainActivity : ComponentActivity() {
 
                                 is AuthUiState.Loading -> {
                                     Box(
-                                        modifier = Modifier.Companion.fillMaxSize(),
-                                        contentAlignment = Alignment.Companion.Center
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         CircularProgressIndicator()
                                     }

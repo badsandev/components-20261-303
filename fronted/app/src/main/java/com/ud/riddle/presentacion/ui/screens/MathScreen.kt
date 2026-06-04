@@ -2,7 +2,9 @@ package com.ud.riddle.presentacion.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -17,13 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.ud.riddle.dominio.models.states.AuthUiState
+import com.ud.riddle.dominio.models.states.GameUiState
 import com.ud.riddle.presentacion.viewmodels.GameViewModel
 
 @Composable
-fun MatchScreen(viewModel: GameViewModel) {
+fun MatchScreen(viewModel: GameViewModel, onGameCreated: () -> Unit) {
 
-    val game by viewModel.gameState.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     var codeInput by remember { mutableStateOf("") }
 
@@ -33,33 +34,34 @@ fun MatchScreen(viewModel: GameViewModel) {
         verticalArrangement = Arrangement.Center
     ) {
 
-        if (uiState is AuthUiState.Error) {
+        if (uiState is GameUiState.Error) {
             Text(
-                text = (uiState as AuthUiState.Error).message,
+                text = (uiState as GameUiState.Error).message,
                 color = Color.Red
             )
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        if (game == null) {
+        TextField(
+            value = codeInput,
+            onValueChange = { codeInput = it },
+            label = { Text("Código de sala") }
+        )
 
-            TextField(
-                value = codeInput,
-                onValueChange = { codeInput = it },
-                label = { Text("Código") }
-            )
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Button(onClick = {
-                viewModel.joinGameByCode(codeInput)
-            }) {
-                Text("Unirse")
-            }
+        Button(onClick = {
+            viewModel.joinGameByCode(codeInput)
+        }) {
+            Text("Unirse")
+        }
 
-            Button(onClick = {
-                viewModel.startNewGame()
-            }) {
-                Text("Crear partida")
-            }
+        Spacer(modifier = Modifier.height(8.dp))
 
+        Button(onClick = {
+            onGameCreated()
+        }) {
+            Text("Crear partida")
         }
     }
 }

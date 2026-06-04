@@ -1,4 +1,4 @@
-package com.ud.connect4ude.utils
+package com.ud.riddle.dominio.utils
 
 import android.content.Context
 import com.google.gson.Gson

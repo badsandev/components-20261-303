@@ -1,5 +1,6 @@
 package com.ud.riddle.presentacion.ui.screens
 
+import android.R.attr.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ud.riddle.dominio.models.states.AuthUiState
+import com.ud.riddle.dominio.models.states.GameUiState
 import com.ud.riddle.presentacion.viewmodels.AuthViewModel
 
 @Composable
@@ -66,14 +68,12 @@ fun LoginScreen(viewModel: AuthViewModel ) {
                 Text("Iniciar Sesión")
             }
 
-            if (uiState is AuthUiState.Error) {
+            if (uiState is GameUiState.Error) {
                 Text(
-                    text = (uiState as AuthUiState.Error).message,
-                    color = Color.Red,
-                    modifier = Modifier.padding(top = 8.dp)
+                    text = (uiState as GameUiState.Error).message,
+                    color = Color.Red
                 )
             }
-        }
 
         if (uiState is AuthUiState.Loading) {
             Box(
@@ -89,4 +89,5 @@ fun LoginScreen(viewModel: AuthViewModel ) {
             }
         }
     }
+}
 }

@@ -3,7 +3,7 @@ package com.ud.riddle.presentacion.viewmodels
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ud.connect4ude.utils.UserPreferences
+import com.ud.riddle.dominio.utils.UserPreferences
 import com.ud.riddle.dominio.models.states.AuthUiState
 import com.ud.riddle.data.repositories.AuthRepository
 import kotlinx.coroutines.flow.MutableSharedFlow

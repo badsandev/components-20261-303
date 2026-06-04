@@ -5,7 +5,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.ud.connect4ude.utils.UserPreferences
+import com.ud.riddle.dominio.utils.UserPreferences
 import com.ud.riddle.dominio.models.Game
 import com.ud.riddle.dominio.models.states.GameUiState
 import com.ud.riddle.data.repositories.GameDataSource

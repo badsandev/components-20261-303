@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,6 +20,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.ud.riddle.dominio.models.Player
 import com.ud.riddle.dominio.models.enums.GameCategory
 import com.ud.riddle.dominio.models.enums.GameLanguages
@@ -45,9 +49,14 @@ fun GameScreenOnlyOne(viewModel: GameViewModel) {
     val players = remember { mutableStateListOf<Player>() }
 
     var secret by remember { mutableStateOf("cactus") }
-    val impostorPosition: Int = 0
+    var impostorPosition by remember { mutableIntStateOf(0) }
     var positionClue by remember { mutableStateOf(0) }
     var currentPlayer: Player?
+
+    // Sincronizar la palabra secreta cuando llega del ViewModel
+    game?.word?.let { word ->
+        if (word.isNotBlank()) secret = word
+    }
 
     when (gameState) {
         GameStateEnum.CREATING_PLAYERS -> {
@@ -95,7 +104,6 @@ fun GameScreenOnlyOne(viewModel: GameViewModel) {
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-
                         Button(
                             enabled = players.isNotEmpty(),
                             onClick = { gameState = GameStateEnum.GAME_CONFIG }
@@ -111,46 +119,84 @@ fun GameScreenOnlyOne(viewModel: GameViewModel) {
             var selectedCategory by remember { mutableStateOf(GameCategory.MOVIES) }
             var selectedLanguage by remember { mutableStateOf(GameLanguages.SPANISH) }
 
-            SectionLabel("Categoría")
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                GameCategory.entries.forEach { category ->
-                    CategoryCard(
-                        category = category,
-                        isSelected = selectedCategory == category,
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedCategory = category }
-                    )
+                Text(
+                    text = "Configurar partida",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Medium
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                SectionLabel("Categoría")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GameCategory.entries.forEach { category ->
+                        CategoryCard(
+                            category = category,
+                            isSelected = selectedCategory == category,
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedCategory = category }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(24.dp))
+
+                SectionLabel("Idioma")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GameLanguages.entries.forEach { language ->
+                        LanguageChip(
+                            language = language,
+                            isSelected = selectedLanguage == language,
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedLanguage = language }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                Button(
+                    onClick = {
+                        // Asignar impostor aleatoriamente
+                        val randomPos = players.indices.random()
+                        players.forEachIndexed { index, player ->
+                            player.isImpostor = (index == randomPos)
+                        }
+                        impostorPosition = randomPos
+
+                        // Pedir palabra al backend
+                        viewModel.startNewGame(
+                            category = selectedCategory.label.lowercase(),
+                            language = selectedLanguage.apiCode
+                        )
+
+                        gameState = GameStateEnum.SHOWING_CLUE
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Crear partida", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // --- Idioma ---
-            SectionLabel("Idioma")
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GameLanguages.entries.forEach { language ->
-                    LanguageChip(
-                        language = language,
-                        isSelected = selectedLanguage == language,
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedLanguage = language }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(24.dp))
         }
 
         GameStateEnum.SHOWING_CLUE -> {
@@ -173,7 +219,6 @@ fun GameScreenOnlyOne(viewModel: GameViewModel) {
                 }) { Text("Ver pista") }
 
                 Button(onClick = {
-                    currentPlayer = players[positionClue]
                     positionClue++
                     if (positionClue == players.size) {
                         positionClue = 0
@@ -186,22 +231,34 @@ fun GameScreenOnlyOne(viewModel: GameViewModel) {
         GameStateEnum.IN_TURNS -> {
             currentPlayer = players[positionClue]
 
-            Text("Pasa el teléfono a ${currentPlayer.name}")
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Pasa el teléfono a ${currentPlayer?.name}")
 
-            Button(onClick = {
-                currentPlayer = players[positionClue]
-                positionClue++
-                if (positionClue == players.size) {
-                    gameState = GameStateEnum.END
-                }
-            }) { Text("Siguiente") }
+                Button(onClick = {
+                    positionClue++
+                    if (positionClue == players.size) {
+                        positionClue = 0
+                        gameState = GameStateEnum.END
+                    }
+                }) { Text("Siguiente") }
+            }
         }
 
         GameStateEnum.END -> {
-            Button(onClick = {
-                val nameImpostor = impostorPosition?.let { players[it] }?.name
-                Toast.makeText(context, "Impostor: $nameImpostor", Toast.LENGTH_LONG).show()
-            }) { Text("Mostrar impostor") }
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(onClick = {
+                    val nameImpostor = players.getOrNull(impostorPosition)?.name
+                    Toast.makeText(context, "Impostor: $nameImpostor", Toast.LENGTH_LONG).show()
+                }) { Text("Mostrar impostor") }
+            }
         }
     }
 }

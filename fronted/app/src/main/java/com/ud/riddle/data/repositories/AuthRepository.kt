@@ -3,8 +3,8 @@ package com.ud.riddle.data.repositories
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
-import com.ud.connect4ude.utils.UserPreferences
 import com.ud.riddle.dominio.models.User
+import com.ud.riddle.dominio.utils.UserPreferences
 import kotlinx.coroutines.tasks.await
 
 class AuthRepository {
